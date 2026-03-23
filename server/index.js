@@ -5,14 +5,17 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
 const app = express();
-const PORT = 3000;
-const JWT_SECRET = "secretkey123";
+const PORT = process.env.PORT || 3000;
+const JWT_SECRET = process.env.JWT_SECRET || "secretkey123";
 
 app.use(cors());
 app.use(express.json());
 
+const MONGODB_URI =
+  process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/phone_shop";
+
 mongoose
-  .connect("mongodb://127.0.0.1:27017/phone_shop")
+  .connect(MONGODB_URI)
   .then(() => console.log("MongoDB connected"))
   .catch((err) => console.log("MongoDB error:", err.message));
 
@@ -152,6 +155,14 @@ const Order = mongoose.model("Order", orderSchema);
 
 app.get("/", (req, res) => {
   res.send("API running...");
+});
+
+app.get("/health", (req, res) => {
+  res.json({
+    success: true,
+    message: "Server is healthy",
+    mongodbState: mongoose.connection.readyState,
+  });
 });
 
 app.post("/register", async (req, res) => {
@@ -429,6 +440,20 @@ app.patch("/orders/:id/status", async (req, res) => {
   try {
     const { id } = req.params;
     const { status } = req.body;
+
+    const allowedStatus = [
+      "pending",
+      "confirmed",
+      "shipping",
+      "completed",
+      "cancelled",
+    ];
+
+    if (!allowedStatus.includes(status)) {
+      return res.status(400).json({
+        message: "Trạng thái không hợp lệ",
+      });
+    }
 
     const updatedOrder = await Order.findByIdAndUpdate(
       id,

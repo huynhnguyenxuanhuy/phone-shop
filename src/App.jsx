@@ -1,9 +1,58 @@
 import { useEffect, useMemo, useState } from "react";
 
+const API = "https://phone-shop-l82a.onrender.com";
+
 function App() {
+  const initialPhones = [
+    {
+      id: 1,
+      name: "iPhone 15 Pro Max",
+      price: 31990000,
+      oldPrice: 34990000,
+      brand: "Apple",
+      image:
+        "https://www.apple.com/newsroom/images/2023/09/apple-unveils-iphone-15-pro-and-iphone-15-pro-max/article/Apple-iPhone-15-Pro-lineup-hero-230912_Full-Bleed-Image.jpg.large.jpg",
+      description:
+        "Flagship cao cấp, chip mạnh, camera đẹp, pin tốt, phù hợp người thích máy sang và ổn định.",
+    },
+    {
+      id: 2,
+      name: "Samsung Galaxy S24 Ultra",
+      price: 28490000,
+      oldPrice: 31490000,
+      brand: "Samsung",
+      image:
+        "https://images.samsung.com/is/image/samsung/assets/us/2501/pcd/smartphones/galaxy-s24-ultra/galaxy-S24-ultra-ft02-kv_MO.jpg",
+      description:
+        "Màn hình đẹp, bút S Pen tiện lợi, camera zoom mạnh, phù hợp học tập và công việc.",
+    },
+    {
+      id: 3,
+      name: "Xiaomi 14",
+      price: 17990000,
+      oldPrice: 19990000,
+      brand: "Xiaomi",
+      image:
+        "https://i02.appmifile.com/mi-com-product/fly-birds/xiaomi-14/M/116dfb86357cce43d112377106e79a2c.jpg",
+      description:
+        "Hiệu năng mạnh, giá hợp lý, thiết kế đẹp, phù hợp người thích cấu hình tốt.",
+    },
+    {
+      id: 4,
+      name: "OPPO Reno 11",
+      price: 10990000,
+      oldPrice: 12490000,
+      brand: "OPPO",
+      image:
+        "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=1200&q=80",
+      description:
+        "Thiết kế trẻ trung, chụp ảnh đẹp, dễ dùng, phù hợp nhu cầu phổ thông.",
+    },
+  ];
+
   const brands = ["Tất cả", "Apple", "Samsung", "Xiaomi", "OPPO", "vivo"];
 
-  const [phones, setPhones] = useState([]);
+  const [phones] = useState(initialPhones);
   const [search, setSearch] = useState("");
   const [selectedBrand, setSelectedBrand] = useState("Tất cả");
 
@@ -34,6 +83,7 @@ function App() {
     fullName: "",
     phone: "",
     address: "",
+    productId: "",
     note: "",
   });
 
@@ -68,26 +118,14 @@ function App() {
     localStorage.setItem("orders", JSON.stringify(orders));
   }, [orders]);
 
-  useEffect(() => {
-    fetch("http://localhost:3000/products")
-      .then((res) => res.json())
-      .then((data) => {
-        setPhones(data);
-      })
-      .catch((err) => {
-        console.log(err);
-        alert("Lỗi kết nối API sản phẩm");
-      });
-  }, []);
-
   const filteredPhones = useMemo(() => {
     return phones.filter((phone) => {
       const matchBrand =
         selectedBrand === "Tất cả" || phone.brand === selectedBrand;
       const keyword = search.trim().toLowerCase();
       const matchSearch =
-        phone.name?.toLowerCase().includes(keyword) ||
-        phone.brand?.toLowerCase().includes(keyword);
+        phone.name.toLowerCase().includes(keyword) ||
+        phone.brand.toLowerCase().includes(keyword);
       return matchBrand && matchSearch;
     });
   }, [phones, search, selectedBrand]);
@@ -99,7 +137,7 @@ function App() {
   }, 0);
 
   const formatPrice = (price) => {
-    return Number(price || 0).toLocaleString("vi-VN") + "đ";
+    return Number(price).toLocaleString("vi-VN") + "đ";
   };
 
   const handleRegisterChange = (e) => {
@@ -213,22 +251,21 @@ function App() {
   };
 
   const addToCart = (phone) => {
-    const productId = phone._id || phone.id;
-    const existingItem = cart.find((item) => item.id === productId);
+    const existingItem = cart.find((item) => item.id === phone.id);
 
     if (existingItem) {
-      setCart((prev) =>
-        prev.map((item) =>
-          item.id === productId
+      setCart(
+        cart.map((item) =>
+          item.id === phone.id
             ? { ...item, quantity: item.quantity + 1 }
             : item
         )
       );
     } else {
-      setCart((prev) => [
-        ...prev,
+      setCart([
+        ...cart,
         {
-          id: productId,
+          id: phone.id,
           name: phone.name,
           price: phone.price,
           image: phone.image,
@@ -240,6 +277,10 @@ function App() {
 
   const handleBuyNow = (phone) => {
     addToCart(phone);
+    setOrderForm((prev) => ({
+      ...prev,
+      productId: String(phone.id),
+    }));
     document.getElementById("order")?.scrollIntoView({ behavior: "smooth" });
     alert("Đã thêm vào giỏ hàng.");
   };
@@ -250,16 +291,16 @@ function App() {
   };
 
   const increaseQuantity = (id) => {
-    setCart((prev) =>
-      prev.map((item) =>
+    setCart(
+      cart.map((item) =>
         item.id === id ? { ...item, quantity: item.quantity + 1 } : item
       )
     );
   };
 
   const decreaseQuantity = (id) => {
-    setCart((prev) =>
-      prev
+    setCart(
+      cart
         .map((item) =>
           item.id === id ? { ...item, quantity: item.quantity - 1 } : item
         )
@@ -268,7 +309,7 @@ function App() {
   };
 
   const removeCartItem = (id) => {
-    setCart((prev) => prev.filter((item) => item.id !== id));
+    setCart(cart.filter((item) => item.id !== id));
   };
 
   const handleQuickSelectFromCart = () => {
@@ -277,78 +318,55 @@ function App() {
       return;
     }
 
+    setOrderForm((prev) => ({
+      ...prev,
+      productId: String(cart[0].id),
+    }));
     setShowCart(false);
     document.getElementById("order")?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const handleSubmitOrder = async (e) => {
+  const handleSubmitOrder = (e) => {
     e.preventDefault();
 
-    const { fullName, phone, address, note } = orderForm;
+    const { fullName, phone, address, productId, note } = orderForm;
 
-    if (!fullName || !phone || !address) {
+    if (!fullName || !phone || !address || !productId) {
       alert("Vui lòng nhập đủ thông tin đặt hàng.");
       return;
     }
 
-    if (cart.length === 0) {
-      alert("Giỏ hàng đang trống.");
+    const selectedProduct = phones.find((item) => item.id === Number(productId));
+    if (!selectedProduct) {
+      alert("Sản phẩm không hợp lệ.");
       return;
     }
 
     const newOrder = {
+      id: Date.now(),
       userId: currentUser ? currentUser.id : null,
       fullName,
       phone,
       address,
       note,
-      items: cart.map((item) => ({
-        productId: item.id,
-        name: item.name,
-        price: item.price,
-        quantity: item.quantity,
-        subtotal: item.price * item.quantity,
-      })),
-      total: cartTotal,
+      productId: selectedProduct.id,
+      productName: selectedProduct.name,
+      total: selectedProduct.price,
+      createdAt: new Date().toLocaleString("vi-VN"),
+      status: "pending",
     };
 
-    try {
-      const res = await fetch("http://localhost:3000/orders", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(newOrder),
-      });
+    setOrders([...orders, newOrder]);
 
-      const data = await res.json();
+    setOrderForm({
+      fullName: currentUser?.fullName || "",
+      phone: currentUser?.phone || "",
+      address: "",
+      productId: "",
+      note: "",
+    });
 
-      if (!res.ok) {
-        alert(data.message || "Đặt hàng thất bại");
-        return;
-      }
-
-      const savedOrder = {
-        id: data.order?._id || Date.now(),
-        ...newOrder,
-        createdAt: new Date().toLocaleString("vi-VN"),
-        status: "pending",
-      };
-
-      setOrders((prev) => [...prev, savedOrder]);
-      setCart([]);
-
-      setOrderForm({
-        fullName: currentUser?.fullName || "",
-        phone: currentUser?.phone || "",
-        address: "",
-        note: "",
-      });
-
-      alert(data.message || "Đặt hàng thành công");
-    } catch (error) {
-      alert("Không kết nối được server");
-    }
+    alert("Đặt hàng thành công! Đơn hàng đã được lưu.");
   };
 
   return (
@@ -578,7 +596,7 @@ function App() {
           }}
         >
           {filteredPhones.map((phone) => (
-            <div key={phone._id || phone.id} style={card}>
+            <div key={phone.id} style={card}>
               <div style={{ position: "relative" }}>
                 <img
                   src={phone.image}
@@ -674,11 +692,19 @@ function App() {
                 value={orderForm.address}
                 onChange={handleOrderChange}
               />
-              <input
-                value={cart.length > 0 ? `${cart.length} sản phẩm trong giỏ hàng` : "Giỏ hàng đang trống"}
-                style={{ ...formInput, background: "#f8fafc" }}
-                readOnly
-              />
+              <select
+                name="productId"
+                style={formInput}
+                value={orderForm.productId}
+                onChange={handleOrderChange}
+              >
+                <option value="">Chọn sản phẩm</option>
+                {phones.map((phone) => (
+                  <option key={phone.id} value={phone.id}>
+                    {phone.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <textarea
@@ -701,12 +727,9 @@ function App() {
               <div style={{ display: "grid", gap: "12px" }}>
                 {orders.slice(-3).reverse().map((order) => (
                   <div key={order.id} style={orderCard}>
-                    <strong>Đơn hàng #{order.id}</strong>
+                    <strong>{order.productName}</strong>
                     <p style={orderText}>Khách: {order.fullName}</p>
                     <p style={orderText}>SĐT: {order.phone}</p>
-                    <p style={orderText}>
-                      Sản phẩm: {order.items?.map((item) => `${item.name} x${item.quantity}`).join(", ")}
-                    </p>
                     <p style={orderText}>Tổng tiền: {formatPrice(order.total)}</p>
                     <p style={orderText}>Thời gian: {order.createdAt}</p>
                   </div>
